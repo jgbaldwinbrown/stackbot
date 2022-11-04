@@ -1,13 +1,12 @@
 package main
 
 import (
+	"math/rand"
 	"io"
 	"os"
 	"bufio"
 	"strconv"
-	"time"
 	"fmt"
-	"math/rand"
 )
 
 type Instruction interface {
@@ -20,47 +19,6 @@ type Move struct {
 }
 
 type Rotate Move
-
-var (
-	Forward = Move{0, "Forward"}
-	Right = Move{1, "Right"}
-	Backward = Move{2, "Backward"}
-	Left = Move{3, "Left"}
-)
-
-const (
-	North = 0
-	East = 1
-	South = 2
-	West = 3
-)
-
-var dirVecs = []Vec{
-	Vec{0, -1},
-	Vec{1, 0},
-	Vec{0, 1},
-	Vec{-1, 0},
-}
-
-var basicDeck = []Card {Forward, Backward, Left, Right, Rotate(Left), Rotate(Right), ValueCard(0), ValueCard(1), ValueCard(2), ValueCard(3)}
-var basicValueDeck = []Card{ValueCard(0), ValueCard(1), ValueCard(2), ValueCard(3)}
-var basicInstructionDeck = []Card {Forward, Backward, Left, Right}
-
-func VecSum(vs ...Vec) Vec {
-	sum := Vec{0,0}
-	for _, v := range vs {
-		sum.X += v.X
-		sum.Y += v.Y
-	}
-	return sum
-}
-
-func VecScalarProd(v Vec, s int) Vec {
-	return Vec {
-		X: v.X * s,
-		Y: v.Y * s,
-	}
-}
 
 func (m Move) Run(s *Ship) {
 	if len(s.Stack) > 0 {
@@ -120,62 +78,6 @@ func Play(c Card, s *Ship) {
 		return
 	}
 	panic(fmt.Errorf("Cannot play card %v", c))
-}
-
-type Vec struct {
-	X int
-	Y int
-}
-
-func Pop[T any](s *[]T) T {
-	i := len(*s) - 1
-	t := (*s)[i]
-	*s = (*s)[:i]
-	return t
-}
-
-func Push[T any](s *[]T, t T) {
-	*s = append(*s, t)
-}
-
-func PushFront[T any](s *[]T, t T) {
-	news := make([]T, len(*s)+1)
-	copy(news[1:], *s)
-	news[0] = t
-	*s = news
-}
-
-func PopFront[T any](s *[]T) T {
-	t := (*s)[0]
-	*s = (*s)[1:]
-	return t
-}
-
-func PushMid[T any](s *[]T, i int, val T) {
-	switch i {
-	case 0:
-		PushFront(s, val)
-		return
-	case 1:
-		Push(s, val)
-		return
-	default:
-	}
-	*s = append((*s)[:i+1], (*s)[i:]...)
-	(*s)[i] = val
-}
-
-func PopMid[T any](s *[]T, i int) T {
-	switch i {
-	case 0:
-		return PopFront(s)
-	case len(*s)-1:
-		return Pop(s)
-	default:
-	}
-	val := (*s)[i]
-	*s = append((*s)[:i], (*s)[i+1:]...)
-	return val
 }
 
 type Ship struct {
@@ -331,15 +233,4 @@ func NewGame() *Game {
 	g.PlayerInput = bufio.NewScanner(os.Stdin)
 
 	return g
-}
-
-func main() {
-	rand.Seed(time.Now().UnixNano())
-	game := NewGame()
-	game.FprintStatus(os.Stdout)
-	for game.Running() {
-		game.RunTurn()
-		game.FprintStatus(os.Stdout)
-	}
-	game.End()
 }
