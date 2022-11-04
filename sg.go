@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"bufio"
 	"strconv"
@@ -13,18 +14,21 @@ type Instruction interface {
 	Run(*Ship)
 }
 
-type Move int
+type Move struct {
+	Val int
+	Name string
+}
 
-type Rotate int
-
-const (
-	Forward Move = 0
-	Right Move = 1
-	Backward Move = 2
-	Left Move = 3
-)
+type Rotate Move
 
 var (
+	Forward = Move{0, "Forward"}
+	Right = Move{1, "Right"}
+	Backward = Move{2, "Backward"}
+	Left = Move{3, "Left"}
+)
+
+const (
 	North = 0
 	East = 1
 	South = 2
@@ -61,22 +65,26 @@ func VecScalarProd(v Vec, s int) Vec {
 func (m Move) Run(s *Ship) {
 	if len(s.Stack) > 0 {
 		v := Pop(&s.Stack)
-		s.Pos = VecSum(s.Pos, VecScalarProd(dirVecs[(s.Dir + int(m)) % 4], v.(Value).Value()))
+		s.Pos = VecSum(s.Pos, VecScalarProd(dirVecs[(s.Dir + m.Val) % 4], v.(Value).Value()))
 	}
 }
 
-func (m Move) Card() {}
+func (m Move) Face() string {
+	return "Move " + m.Name
+}
 
 func (r Rotate) Run(s *Ship) {
 	if len(s.Stack) > 0 {
 		v := Pop(&s.Stack).(Value).Value()
 		for i:=0; i<int(v); i++ {
-			s.Dir = (s.Dir + int(r)) % 4
+			s.Dir = (s.Dir + r.Val) % 4
 		}
 	}
 }
 
-func (r Rotate) Card() {}
+func (r Rotate) Face() string {
+	return "Turn " + r.Name
+}
 
 type Value interface {
 	Value() int
@@ -88,10 +96,18 @@ func (v ValueCard) Value() int {
 	return int(v)
 }
 
-func (v ValueCard) Card() {}
+func (v ValueCard) Face() string {
+	return fmt.Sprintf("%v", v)
+}
 
 type Card interface {
-	Card()
+	Face() string
+}
+
+func ShowHand(hand []Card, w io.Writer) {
+	for _, card := range hand {
+		fmt.Fprintln(w, card.Face())
+	}
 }
 
 func Play(c Card, s *Ship) {
@@ -169,6 +185,39 @@ type Ship struct {
 	Instructions []Card
 }
 
+func DirRepr(dir int) byte {
+	switch dir {
+	case 0: return byte('^')
+	case 1: return byte('>')
+	case 2: return byte('v')
+	case 3: return byte('<')
+	default: panic(fmt.Errorf("impossible dir %v", dir))
+	}
+	return 0
+}
+
+func (s *Ship) FprintStatus(w io.Writer) {
+	view := []string {
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+		" . . . . . . . . . .",
+	}
+	bline := []byte(view[s.Pos.Y])
+	bline[(s.Pos.X * 2) + 1] = DirRepr(s.Dir)
+	view[s.Pos.Y] = string(bline)
+
+	for _, line := range view {
+		fmt.Println(line)
+	}
+}
+
 func Step(s *Ship) {
 	if len(s.Instructions) > 0 && len(s.Stack) > 0 {
 		PopFront(&s.Instructions).(Instruction).Run(s)
@@ -185,6 +234,27 @@ type Game struct {
 	Hand2 []Card
 	Turn int
 	Over bool
+}
+
+func (g *Game) FprintStatus(w io.Writer) {
+	g.Ship.FprintStatus(w)
+	fmt.Println("")
+
+	fmt.Println("P1 hand:")
+	ShowHand(g.Hand1, os.Stdout)
+	fmt.Println("")
+
+	fmt.Println("P2 hand:")
+	ShowHand(g.Hand2, os.Stdout)
+	fmt.Println("")
+
+	fmt.Println("Stack:")
+	ShowHand(g.Ship.Stack, os.Stdout)
+	fmt.Println("")
+
+	fmt.Println("Instructions:")
+	ShowHand(g.Ship.Instructions, os.Stdout)
+	fmt.Println("")
 }
 
 func (g *Game) Running() bool {
@@ -209,35 +279,20 @@ func ChooseCard(hand *[]Card, input *bufio.Scanner) Card {
 	return PopMid(hand, int(idx))
 }
 
+func HandlePlayer(hand *[]Card, deck []Card, ship *Ship, input *bufio.Scanner, out io.Writer) {
+	card := ChooseCard(hand, input)
+	Play(card, ship)
+	Step(ship)
+	FillHand(hand, deck)
+}
+
 func (g *Game) RunTurn() {
 	p := g.Turn % 2
 	switch p {
 	case 0:
-		card := ChooseCard(&g.Hand1, g.PlayerInput)
-		Play(card, &g.Ship)
-		fmt.Println("p1 played")
-		fmt.Println(*g)
-
-		Step(&g.Ship)
-		fmt.Println("p1 stepped")
-		fmt.Println(*g)
-
-		FillHand(&g.Hand1, g.Deck)
-		fmt.Println("p1 filled")
-		fmt.Println(*g)
-
+		HandlePlayer(&g.Hand1, g.Deck, &g.Ship, g.PlayerInput, os.Stdout)
 	case 1:
-		Play(PopFront(&g.Hand2), &g.Ship)
-		fmt.Println("p2 played")
-		fmt.Println(*g)
-
-		Step(&g.Ship)
-		fmt.Println("p2 stepped")
-		fmt.Println(*g)
-
-		FillHand(&g.Hand2, g.Deck)
-		fmt.Println("p2 filled")
-		fmt.Println(*g)
+		HandlePlayer(&g.Hand2, g.Deck, &g.Ship, g.PlayerInput, os.Stdout)
 	default:
 		panic(fmt.Errorf("impossible player %v", p))
 	}
@@ -281,10 +336,10 @@ func NewGame() *Game {
 func main() {
 	rand.Seed(time.Now().UnixNano())
 	game := NewGame()
-	fmt.Println(game)
+	game.FprintStatus(os.Stdout)
 	for game.Running() {
 		game.RunTurn()
-		fmt.Println(game)
+		game.FprintStatus(os.Stdout)
 	}
 	game.End()
 }
