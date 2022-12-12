@@ -1,5 +1,10 @@
 package main
 
+import (
+	"sort"
+	"fmt"
+)
+
 func Pop[T any](s *[]T) T {
 	i := len(*s) - 1
 	t := (*s)[i]
@@ -49,4 +54,57 @@ func PopMid[T any](s *[]T, i int) T {
 	val := (*s)[i]
 	*s = append((*s)[:i], (*s)[i+1:]...)
 	return val
+}
+
+func GetMids[T any](s []T, idxs []int) ([]T, error) {
+	out := make([]T, len(idxs))
+	for i, idx := range idxs {
+		if idx < 0 || idx >= len(s) {
+			return nil, fmt.Errorf("GetMids: idx %v is outside of slice with len %v", idx, len(s))
+		}
+		out[i] = s[idx]
+	}
+	return out, nil
+}
+
+func HasDups[T comparable](sl []T) bool {
+	accum := map[T]struct{}{}
+	for _, t := range sl {
+		if _, ok := accum[t]; ok {
+			return true
+		}
+		accum[t] = struct{}{}
+	}
+	return false
+}
+
+func RemoveDups[T comparable](sl []T) []T {
+	accum := map[T]struct{}{}
+	var out []T
+
+	for _, t := range sl {
+		if _, ok := accum[t]; !ok {
+			out = append(out, t)
+		}
+		accum[t] = struct{}{}
+	}
+	return out
+}
+
+func PopMids[T any](s *[]T, idxs []int) ([]T, error) {
+	out, err := GetMids(*s, idxs)
+	if err != nil {
+		return nil, err
+	}
+
+	nodups := RemoveDups(idxs)
+
+	sort.Slice(nodups, func(i, j int) bool {return nodups[j] < nodups[i]})
+	for _, idx := range nodups {
+		if idx < 0 || idx >= len(*s) {
+			return nil, fmt.Errorf("PopMids: idx %v is outside of slice with len %v", idx, len(*s))
+		}
+		PopMid(s, int(idx))
+	}
+	return out, nil
 }

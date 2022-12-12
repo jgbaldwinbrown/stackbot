@@ -50,8 +50,8 @@ func (g *Game) End() {
 }
 
 func HandlePlayer(hand *[]Card, deck []Card, ship *Ship, input *bufio.Scanner, out io.Writer) {
-	card := ChooseCard(hand, input)
-	Play(card, ship)
+	cards := ChooseCards(hand, input)
+	Play(ship, cards...)
 	Step(ship)
 	FillHand(hand, deck)
 }

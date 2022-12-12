@@ -2,6 +2,7 @@ package main
 
 type Instruction interface {
 	Run(*Ship)
+	ValsConsumed() int
 }
 
 type Move struct {
@@ -18,6 +19,8 @@ func (m Move) Run(s *Ship) {
 	}
 }
 
+func (m Move) ValsConsumed() int { return 1 }
+
 func (m Move) Face() string {
 	return "Move " + m.Name
 }
@@ -30,6 +33,8 @@ func (r Rotate) Run(s *Ship) {
 		}
 	}
 }
+
+func (r Rotate) ValsConsumed() int { return 1 }
 
 func (r Rotate) Face() string {
 	return "Turn " + r.Name

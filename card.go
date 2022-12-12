@@ -15,7 +15,13 @@ func ShowHand(hand []Card, w io.Writer) {
 	}
 }
 
-func Play(c Card, s *Ship) {
+func Play(s *Ship, cs ...Card) {
+	for _, c := range cs {
+		PlayOne(c, s)
+	}
+}
+
+func PlayOne(c Card, s *Ship) {
 	if _, ok := c.(Instruction); ok {
 		Push(&s.Instructions, c)
 		return
