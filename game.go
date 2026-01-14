@@ -60,8 +60,10 @@ func (g *Game) RunTurn() {
 	p := g.Turn % 2
 	switch p {
 	case 0:
+		fmt.Fprintf(os.Stdout, "Player 1:\n");
 		HandlePlayer(&g.Hand1, g.Deck, &g.Ship, g.PlayerInput, os.Stdout)
 	case 1:
+		fmt.Fprintf(os.Stdout, "Player 2:\n");
 		HandlePlayer(&g.Hand2, g.Deck, &g.Ship, g.PlayerInput, os.Stdout)
 	default:
 		panic(fmt.Errorf("impossible player %v", p))
@@ -89,11 +91,10 @@ func NewGame() *Game {
 
 	g.InstructionDeck = make([]Card, len(basicInstructionDeck))
 	copy(g.InstructionDeck, basicInstructionDeck)
-	FillHand(&g.Ship.Instructions, g.InstructionDeck)
+	FillBlanks(&g.Ship.Instructions, 5)
 
 	g.ValueDeck = make([]Card, len(basicValueDeck))
 	copy(g.ValueDeck, basicValueDeck)
-	FillHand(&g.Ship.Stack, g.ValueDeck)
 
 	FillHand(&g.Hand1, g.Deck)
 	FillHand(&g.Hand2, g.Deck)
